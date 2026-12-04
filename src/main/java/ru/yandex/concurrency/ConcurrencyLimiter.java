@@ -1,7 +1,10 @@
+
 package ru.yandex.concurrency;
 
 import java.time.LocalDateTime;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class ConcurrencyLimiter {
@@ -20,7 +23,13 @@ public class ConcurrencyLimiter {
     }
 
     public String apply(Runnable task) throws InterruptedException {
-        available.acquire();
+
+        boolean acquired = available.tryAcquire(200, TimeUnit.MILLISECONDS);
+
+        if (!acquired) {
+            throw new RejectedExecutionException("Не удалось получить разрешение в течение 200 мс");
+        }
+
         try {
             int current = active.incrementAndGet();
             maxObserved.accumulateAndGet(current, Math::max);
@@ -38,5 +47,4 @@ public class ConcurrencyLimiter {
     public int getMaxObserved() {
         return maxObserved.get();
     }
-
 }
